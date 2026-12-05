@@ -193,7 +193,10 @@ static class Crashes
 
         lock (jobs) jobs[id] = null;
         string reportText = kind == "fatalbin" ? HexDump(report) : Encoding.UTF8.GetString(report);
-        string prompt = Prompt(kind, tid, name, file, context, reportText, jpeg.Length > 0);
+        string picture = jpeg.Length == 0 ? null : r.Header("X-Shot") == "crash"
+            ? "The picture is the program's last frame, saved by Atmosphère's creport at the moment it crashed."
+            : "The picture is the screen when the overlay was opened after the crash. It may show the error message, or just the HOME menu.";
+        string prompt = Prompt(kind, tid, name, file, context, reportText, picture);
         new Thread(delegate() { Run(id, dir, name, prompt, jpeg); }) { IsBackground = true }.Start();
         reply = id;
         return 200;
@@ -237,7 +240,7 @@ static class Crashes
         Telegram("Switch crash: " + name + "\n\n" + answer + "\n\nswitch-crashes\\" + id);
     }
 
-    static string Prompt(string kind, string tid, string name, string file, string context, string report, bool picture)
+    static string Prompt(string kind, string tid, string name, string file, string context, string report, string picture)
     {
         string what = kind == "crash" ? "Atmosphère creport crash report (a program crashed and was closed)"
             : kind == "fatal" ? "Atmosphère fatal report (the console hit a fatal error)"
@@ -251,7 +254,7 @@ static class Crashes
             + "First line: the most likely cause, in one sentence. Then the fix, as short numbered steps. If a mod, plugin or sysmodule is to blame, "
             + "name it (match the PC/LR and backtrace addresses against the module list). If the report isn't enough to tell, say so plainly.\n\n"
             + "Program: " + name + " (" + tid + ")\nReport: " + file + " - " + what + "\n"
-            + (picture ? "The picture is the screen when the overlay was opened after the crash. It may show the error message, or just the HOME menu.\n" : "")
+            + (picture == null ? "" : picture + "\n")
             + "\n--- console context ---\n" + context + "\n\n--- report ---\n" + report;
     }
 
