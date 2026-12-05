@@ -71,6 +71,21 @@ static class Server
         }) { IsBackground = true }.Start();
     }
 
+    // %TEMP%\PowerSwitch-net.log: who reached the helper, for "can't find the PC" problems. Restarts when it passes 256 KB.
+    static readonly string LogPath = Path.Combine(Path.GetTempPath(), "PowerSwitch-net.log");
+    static void Log(string line)
+    {
+        try
+        {
+            lock (LogPath)
+            {
+                if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 256 * 1024) File.Delete(LogPath);
+                File.AppendAllText(LogPath, DateTime.Now.ToString("HH:mm:ss ") + line + "\r\n");
+            }
+        }
+        catch (IOException) { }
+    }
+
     // CrashDoc finds this PC by broadcasting "crashdoc?" to UDP 47823; the reply's sender address is the PC.
     public static void StartDiscovery()
     {
@@ -83,7 +98,9 @@ static class Server
                 try
                 {
                     var from = new IPEndPoint(IPAddress.Any, 0);
-                    if (Encoding.ASCII.GetString(udp.Receive(ref from)) == "crashdoc?") udp.Send(reply, reply.Length, from);
+                    string got = Encoding.ASCII.GetString(udp.Receive(ref from));
+                    Log("udp from " + from + ": " + got);
+                    if (got == "crashdoc?") udp.Send(reply, reply.Length, from);
                 }
                 catch (SocketException) { }
             }
@@ -116,6 +133,7 @@ static class Server
                 {
                     r.Method = first[0];
                     r.Path = first[1];
+                    Log("tcp from " + client.Client.RemoteEndPoint + ": " + r.Method + " " + r.Path);
                     r.Body = ReadExactly(stream, length);
                     status = handle(r, out reply);
                 }
